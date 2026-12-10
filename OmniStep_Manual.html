@@ -660,7 +660,7 @@ strong{color:#1a237e;}
   <span class="chevron">▶</span> B-12 実績修正モード（PDCAの実績バー編集） <span class="badge">タイムライン限定</span>
 </button>
 <div class="section-body">
-  <div class="when">タイムラインで実績の期間だけを計画と独立して修正したいとき。</div>
+  <div class="when">タイムラインで実績の期間だけを計画と独立して修正したいとき（完了後の完了日時調整も含む）。</div>
   <ol class="steps">
     <li>タイムライン表示に切り替える</li>
     <li><kbd>実績修正</kbd> ボタンをクリックしてONにする（ボタンがハイライト表示）</li>
@@ -670,8 +670,9 @@ strong{color:#1a237e;}
     <li>リスト表示に戻すと<strong>自動でOFFになる</strong></li>
   </ol>
   <div class="tip">実績修正OFF時は計画の破線枠だけが動きます。ON時は実績だけが動きます。「予定はこう、実際はこうだった」の比較用です。</div>
+  <div class="tip">進捗が<strong>完了</strong>の子でも、実績修正ONなら実績バーを動かせます（完了日時の微調整用）。終了日を直すと進捗更新日も同じ日に同期されます。計画の破線枠・納期はそのままロックです。</div>
   <div class="tip">納期を過ぎた実績部分は、タイムライン上で<strong>薄赤</strong>で表示されます。</div>
-  <div class="warn">未着手の子タスクには実績バーは出ません。◀▶で調査中以上に進めると、その日を起点に実績が付きます。</div>
+  <div class="warn">未着手・中止の子、外部CSV、アーカイブは実績修正できません。◀▶で調査中以上に進めると、その日を起点に実績が付きます。</div>
 </div>
 </div>
 
