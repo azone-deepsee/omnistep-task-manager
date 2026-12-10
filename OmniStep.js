@@ -3,8 +3,8 @@
  * テンプレート機能 / 動的タイトル / カテゴリ統一 / 4月始まり同期タイムライン
  */
 
-/** アプリ版（リリース時はここだけ上げる。Git のタグ v1.3.3 などと揃えると追いやすいです） */
-const PBPM_APP_VERSION = "1.3.3";
+/** アプリ版（リリース時はここだけ上げる。Git のタグ v1.3.4 などと揃えると追いやすいです） */
+const PBPM_APP_VERSION = "1.3.4";
 
 let isInitialLoad = true;
 let lastToggledTheme = null; // ★追加：最後にクリックされた親タスク名を記憶
@@ -65,6 +65,25 @@ function isTerminalTaskStatus(status) {
     return TERMINAL_STATUSES.has(status);
 }
 
+/**
+ * 実績修正モードで実績バーを編集できるか。
+ * 完了は完了日時調整のため可。中止・未着手・親・外部・アーカイブは不可。
+ */
+function canEditPdcaActualBar(task) {
+    if (!task || isParentTask(task) || isExternalTask(task) || task.archived) return false;
+    if (task.status === "未着手" || task.status === "中止") return false;
+    return true;
+}
+
+/** 完了タスクの実績終了日を進捗更新日（完了日表示）へ同期 */
+function syncProgressUpdatedAtFromActualEnd(task) {
+    if (!task || task.status !== "完了") return;
+    const end = String(task.pdcaActualEnd || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(end)) {
+        task.progressUpdatedAt = end;
+    }
+}
+
 /** 子がすべて終端のとき、枝番最後の子のステータスで親の表示を決める（完了／中止） */
 function resolveParentStatusFromChildren(subTasks) {
     if (!subTasks.length) return null;
@@ -104,6 +123,13 @@ function applyParentStatusFromChildrenForFamily(familyKey) {
  * releasedAt: "YYYY-MM-DD" または ISO。modifier: 担当者名（不明時は "—"）
  */
 const PBPM_VERSION_HISTORY = [
+    {
+        ver: "1.3.4",
+        content:
+            "実績修正ON時は進捗「完了」の子でも実績バーの移動・終了日伸縮を可能に（完了日時の調整用）。中止・未着手・外部・アーカイブは従来どおり不可。完了タスクの実績終了を直すと進捗更新日も同期。操作手順書 B-12 を更新。",
+        releasedAt: "2026-12-10",
+        modifier: "—",
+    },
     {
         ver: "1.3.3",
         content:
@@ -3774,12 +3800,7 @@ function renderTimeline() {
             } else {
                 bar.classList.add("timeline-bar--pdca");
                 const gridStart = startDate;
-                if (
-                    pdcaActualEditMode &&
-                    !readOnlyBar &&
-                    !isTerminalTaskStatus(task.status) &&
-                    task.status !== "未着手"
-                ) {
+                if (pdcaActualEditMode && !readOnlyBar && canEditPdcaActualBar(task)) {
                     ensurePdcaActualSeedFromComputed(task, todayTl);
                 }
                 const planSpan = timelinePixelSpanForRange(gridStart, dayWidth, getX, task.startDate, task.deadline);
@@ -3853,7 +3874,7 @@ function renderTimeline() {
 
                     const hit = document.createElement("div");
                     const canEditAct =
-                        pdcaActualEditMode && !readOnlyBar && !isTerminalTaskStatus(task.status);
+                        pdcaActualEditMode && !readOnlyBar && canEditPdcaActualBar(task);
                     hit.className = "timeline-bar-exec-hit";
                     hit.style.cssText = [
                         "position:absolute",
@@ -4031,7 +4052,7 @@ function renderTimeline() {
                     "data-help",
                     familyProjectMoveMode
                         ? "タイムライン・子バー（全体移動中）：個別ドラッグはできません。親バーを動かしてテーマ全体をずらします"
-                        : "タイムライン・子バー：破線枠＝計画（着手〜納期の元幅）、下に重ねた実線＝実績。納期超過分は実績が薄赤。ドラッグ＝計画のみ移動（実績は独立）、実績修正ONで実績のみ移動／伸縮"
+                        : "タイムライン・子バー：破線枠＝計画（着手〜納期の元幅）、下に重ねた実線＝実績。納期超過分は実績が薄赤。ドラッグ＝計画のみ移動（実績は独立）、実績修正ONで実績のみ移動／伸縮（完了も可・中止は不可）"
                 );
             }
 
@@ -4052,7 +4073,7 @@ function renderTimeline() {
                     const pw = parseFloat(bar.dataset.planWidth || "0");
                     const hit = bar.querySelector(".timeline-bar-exec-hit");
                     const overlap = bar.classList.contains("timeline-bar--pdca-overlap");
-                    if (pdcaActualEditMode && hit) {
+                    if (pdcaActualEditMode && hit && canEditPdcaActualBar(task)) {
                         resizeHandle.dataset.resizeTarget = "actual";
                         const actL = parseFloat(hit.style.left || "0");
                         const actW = parseFloat(hit.style.width || "0");
@@ -4064,7 +4085,7 @@ function renderTimeline() {
                         }
                         resizeHandle.setAttribute(
                             "data-help",
-                            "実績ハンドル：実績の終了日だけを伸縮します（実績修正ON時）"
+                            "実績ハンドル：実績の終了日だけを伸縮します（実績修正ON時・完了も可）"
                         );
                     } else {
                         resizeHandle.dataset.resizeTarget = "plan";
@@ -4241,7 +4262,7 @@ function renderTimeline() {
 let isDragging = false;
 
 function startPdcaActualBarDrag(e, task, bar) {
-    if (isExternalTask(task) || isTerminalTaskStatus(task.status)) return;
+    if (!canEditPdcaActualBar(task)) return;
     e.preventDefault();
     e.stopPropagation();
     beginUndoGesture();
@@ -4262,6 +4283,7 @@ function startPdcaActualBarDrag(e, task, bar) {
         const dDays = Math.round((ev.clientX - startClientX) / dayW);
         task.pdcaActualStart = addCalendarDaysIso(origS, dDays);
         task.pdcaActualEnd = addCalendarDaysIso(origE, dDays);
+        syncProgressUpdatedAtFromActualEnd(task);
         save();
         scheduleRenderTimeline();
         showTimelineTooltip(task, ev);
@@ -4279,7 +4301,7 @@ function startPdcaActualBarDrag(e, task, bar) {
 }
 
 function startPdcaActualResize(e, task, bar) {
-    if (isExternalTask(task) || isTerminalTaskStatus(task.status)) return;
+    if (!canEditPdcaActualBar(task)) return;
     e.preventDefault();
     e.stopPropagation();
     beginUndoGesture();
@@ -4299,6 +4321,7 @@ function startPdcaActualResize(e, task, bar) {
         let ne = addCalendarDaysIso(origE, dDays);
         if (compareIsoDate(ne, origS) < 0) ne = origS;
         task.pdcaActualEnd = ne;
+        syncProgressUpdatedAtFromActualEnd(task);
         save();
         scheduleRenderTimeline();
         showTimelineTooltip(task, ev);
@@ -4467,12 +4490,15 @@ function startDrag(e, task, bar) {
 
 function startResize(e, task, bar) {
     if (familyProjectMoveMode) return;
-    if (isParentTask(task) || isTerminalTaskStatus(task.status) || isExternalTask(task)) return;
+    if (isParentTask(task) || isExternalTask(task)) return;
     const resizeTarget = e.currentTarget?.dataset?.resizeTarget || "plan";
     if (resizeTarget === "actual") {
+        if (!canEditPdcaActualBar(task)) return;
         startPdcaActualResize(e, task, bar);
         return;
     }
+    // 計画の納期伸縮は完了・中止では不可（実績のみ実績修正で調整）
+    if (isTerminalTaskStatus(task.status)) return;
     isDraggingNow = true;
     beginUndoGesture();
     const startX = e.clientX;
